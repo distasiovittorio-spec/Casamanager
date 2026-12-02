@@ -185,3 +185,9 @@ main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12
 
 .riga-sel select { border: 0; background: none; color: var(--accento); font-size: 16px; text-align: right; text-align-last: right; max-width: 60%; }
 .riga-sel select:focus { outline: none; }
+
+.azioni-ritardo { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 10px; }
+.chip.rosso { border-color: var(--rosso, #d33); color: var(--rosso, #d33); }
+.riga.ritardo { flex-wrap: wrap; }
+.riga.ritardo .riga-main { flex-basis: 100%; }
+.riga.ritardo .azioni-ritardo { padding-left: 14px; }

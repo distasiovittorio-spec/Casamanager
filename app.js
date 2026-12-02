@@ -4,9 +4,9 @@
 
 /* =================== Dati =================== */
 
-const VERSIONE = '2026.12.02';
+const VERSIONE = '2026.12.03';
 const CHIAVE = 'casamanager.dati.v1';
-const TABELLE = ['immobili', 'affittuari', 'affitti', 'condomini', 'affittiVersati', 'condominiVersati', 'depositi', 'spese', 'rate', 'tasse', 'bollette', 'causali', 'riunioni', 'letture', 'entrateAltre', 'causaliEntrate', 'ritardiEsclusi'];
+const TABELLE = ['immobili', 'affittuari', 'affitti', 'condomini', 'affittiVersati', 'condominiVersati', 'depositi', 'spese', 'rate', 'tasse', 'bollette', 'causali', 'riunioni', 'letture', 'entrateAltre', 'causaliEntrate', 'ritardiEsclusi', 'ritardiIgnorati'];
 const CAUSALI_BASE = ['Prima rata IMU', 'Seconda rata IMU', 'Saldo IMU', 'TARI', 'Imposta di registro', 'Cedolare secca'];
 const CAUSALI_ENTRATE_BASE = ['Rimborso tasse', 'Rimborso assicurazione', 'Rimborso spese condominiali'];
 const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -327,6 +327,8 @@ function escludiRitardo(tipo, immobileId, mese) {
   if (!db.ritardiEsclusi.includes(k)) db.ritardiEsclusi.push(k);
 }
 
+const chiaveRitardo = r => [r.tipo, r.immobileId, r.mese].join('|');
+
 function ritardi() {
   const corrente = meseCorrente();
   const ultimoControllabile = mesePrecedente(corrente);
@@ -356,7 +358,7 @@ function ritardi() {
         dettaglio: `${nomeImmobile(q.immobileId)} · ${eur(q.importo)} ricevuti, non versati` });
     }
   }
-  return elenco.filter(r => !db.ritardiEsclusi.includes([r.tipo, r.immobileId, r.mese].join('|'))).sort((x, y) => x.mese.localeCompare(y.mese));
+  return elenco.filter(r => !db.ritardiEsclusi.includes(chiaveRitardo(r)) && !db.ritardiIgnorati.includes(chiaveRitardo(r) + '@' + corrente)).sort((x, y) => x.mese.localeCompare(y.mese));
 }
 
 /* =================== Interfaccia: strumenti =================== */
@@ -1303,12 +1305,18 @@ function apriRitardi() {
     const e = elenco.filter(r => r.tipo === k);
     if (!e.length) return;
     corpo.append(h('div', { class: 'sezione' }, h('h2', {}, titolo), h('div', { class: 'gruppo' }, e.map(r =>
-      h('div', { class: 'riga' },
+      h('div', { class: 'riga ritardo' },
         h('div', { class: 'riga-main' }, h('div', { class: 'testi' }, h('div', { class: 't1' }, r.titolo), h('div', { class: 't2' }, r.dettaglio))),
-        h('button', { class: 'chip', onclick: () => { fg.chiudi(); registraRitardo(r); } }, 'Registra'))))));
+        h('div', { class: 'azioni-ritardo' },
+          h('button', { class: 'chip', onclick: () => { fg.chiudi(); registraRitardo(r); } }, 'Registra'),
+          h('button', { class: 'chip', onclick: () => { db.ritardiIgnorati.push(chiaveRitardo(r) + '@' + meseCorrente()); salva(); fg.chiudi(); apriRitardi(); } }, 'Ignora'),
+          h('button', { class: 'chip rosso', onclick: () => {
+            if (!confirm('Eliminare questo avviso? Non comparirà più.')) return;
+            if (!db.ritardiEsclusi.includes(chiaveRitardo(r))) db.ritardiEsclusi.push(chiaveRitardo(r)); salva(); fg.chiudi(); apriRitardi();
+          } }, 'Elimina')))))));
   });
   if (!elenco.length) corpo.append(vuotoMsg('Nessun ritardo', 'Affitti e quote condominio dei mesi precedenti risultano regolari.'));
-  corpo.append(h('p', { class: 'nota' }, 'Il controllo riguarda i mesi precedenti a quello in corso. Per ogni affittuario puoi attivarlo o disattivarlo e scegliere da quale mese partire (Immobili > immobile > affittuario).'));
+  corpo.append(h('p', { class: 'nota' }, 'Registra: inserisce l\'importo nel registro. Ignora: nasconde l\'avviso fino al mese prossimo. Elimina: lo toglie per sempre. Il controllo riguarda i mesi precedenti a quello in corso. Per ogni affittuario puoi attivarlo o disattivarlo e scegliere da quale mese partire (Immobili > immobile > affittuario).'));
   fg = apriFoglio('Controllo ritardi', corpo, { sinistra: 'Chiudi' });
 }
 
