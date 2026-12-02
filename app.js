@@ -4,9 +4,9 @@
 
 /* =================== Dati =================== */
 
-const VERSIONE = '2026.11.20';
+const VERSIONE = '2026.12.02';
 const CHIAVE = 'casamanager.dati.v1';
-const TABELLE = ['immobili', 'affittuari', 'affitti', 'condomini', 'affittiVersati', 'condominiVersati', 'depositi', 'spese', 'rate', 'tasse', 'bollette', 'causali', 'riunioni', 'letture', 'entrateAltre', 'causaliEntrate'];
+const TABELLE = ['immobili', 'affittuari', 'affitti', 'condomini', 'affittiVersati', 'condominiVersati', 'depositi', 'spese', 'rate', 'tasse', 'bollette', 'causali', 'riunioni', 'letture', 'entrateAltre', 'causaliEntrate', 'ritardiEsclusi'];
 const CAUSALI_BASE = ['Prima rata IMU', 'Seconda rata IMU', 'Saldo IMU', 'TARI', 'Imposta di registro', 'Cedolare secca'];
 const CAUSALI_ENTRATE_BASE = ['Rimborso tasse', 'Rimborso assicurazione', 'Rimborso spese condominiali'];
 const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -321,6 +321,12 @@ function movimentiEffettivi() {
    - quote condominio ricevute ma senza il relativo versamento (per le quote dal mese di attivazione del controllo in poi). */
 const mesePrecedente = ym => aggiungiMesi(ym + '-01', -1).slice(0, 7);
 
+/* Se una registrazione viene cancellata, l'avviso di ritardo corrispondente non deve ricomparire. */
+function escludiRitardo(tipo, immobileId, mese) {
+  const k = [tipo, immobileId, mese].join('|');
+  if (!db.ritardiEsclusi.includes(k)) db.ritardiEsclusi.push(k);
+}
+
 function ritardi() {
   const corrente = meseCorrente();
   const ultimoControllabile = mesePrecedente(corrente);
@@ -350,7 +356,7 @@ function ritardi() {
         dettaglio: `${nomeImmobile(q.immobileId)} · ${eur(q.importo)} ricevuti, non versati` });
     }
   }
-  return elenco.sort((x, y) => x.mese.localeCompare(y.mese));
+  return elenco.filter(r => !db.ritardiEsclusi.includes([r.tipo, r.immobileId, r.mese].join('|'))).sort((x, y) => x.mese.localeCompare(y.mese));
 }
 
 /* =================== Interfaccia: strumenti =================== */
@@ -559,7 +565,7 @@ function moduloAffitto(esistente, pre) {
       const dati = { immobileId: v.immobileId, affittuarioId: v.affittuarioId, mese: v.mese, data: v.data, importo: leggiImporto(v.importo) };
       if (esistente) Object.assign(esistente, dati); else db.affitti.push(Object.assign({ id: nuovoId() }, dati));
     },
-    elimina: esistente ? () => { db.affitti = db.affitti.filter(x => x.id !== esistente.id); salva(); } : null,
+    elimina: esistente ? () => { escludiRitardo('affitto', esistente.immobileId, esistente.mese); db.affitti = db.affitti.filter(x => x.id !== esistente.id); salva(); } : null,
     conferma: 'Eliminare questo affitto dal registro?'
   });
 }
@@ -588,7 +594,7 @@ function moduloVersamento(tipo, esistente, pre) {
       const dati = { immobileId: v.immobileId, mese: v.mese, data: v.data, importo: leggiImporto(v.importo) };
       if (esistente) Object.assign(esistente, dati); else db[tabella].push(Object.assign({ id: nuovoId() }, dati));
     },
-    elimina: esistente ? () => { db[tabella] = db[tabella].filter(x => x.id !== esistente.id); salva(); } : null,
+    elimina: esistente ? () => { if (!affitto) escludiRitardo('nonVersata', esistente.immobileId, esistente.mese); db[tabella] = db[tabella].filter(x => x.id !== esistente.id); salva(); } : null,
     conferma: 'Eliminare questo pagamento dal registro?'
   });
 }
@@ -676,7 +682,7 @@ function moduloCondominio(esistente, pre) {
       const dati = { immobileId: v.immobileId, mese: v.mese, data: v.data, importo: leggiImporto(v.importo) };
       if (esistente) Object.assign(esistente, dati); else db.condomini.push(Object.assign({ id: nuovoId() }, dati));
     },
-    elimina: esistente ? () => { db.condomini = db.condomini.filter(x => x.id !== esistente.id); salva(); } : null,
+    elimina: esistente ? () => { escludiRitardo('condominio', esistente.immobileId, esistente.mese); db.condomini = db.condomini.filter(x => x.id !== esistente.id); salva(); } : null,
     conferma: 'Eliminare questa quota dal registro?'
   });
 }

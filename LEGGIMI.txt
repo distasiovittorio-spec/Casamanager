@@ -51,6 +51,7 @@ FUNZIONI
   prima apertura di ogni mese e il Calendario ricorda ogni 1° del mese di controllare (evento incluso in "Aggiungi gli avvisi al Calendario").
   Il controllo parte dal mese in cui si installa questa versione, senza segnalare arretrati.
 - Registro: le voci sono ordinate per mese di competenza (il piu' recente in alto) e, nello stesso mese, per immobile in ordine alfabetico.
+- Se cancelli una registrazione di affitto o quota condominio, l'avviso di ritardo di quel mese NON ricompare.
 - Report: in Bilancio > Report scegli anno, immobili (uno, piu' o tutti) e voci da includere, poi crea:
   * un file PDF (A4 orizzontale, con totali per voce, pronto da leggere o stampare);
   * oppure un file CSV (si apre con Numbers, Excel, Fogli Google). I filtri sono gli stessi.
