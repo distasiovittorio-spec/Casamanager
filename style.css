@@ -191,3 +191,6 @@ main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12
 .riga.ritardo { flex-wrap: wrap; }
 .riga.ritardo .riga-main { flex-basis: 100%; }
 .riga.ritardo .azioni-ritardo { padding-left: 14px; }
+.scelta-voce .testi { display: flex; flex-direction: column; gap: 2px; }
+.scelta-voce .t1 { font-size: 17px; }
+.scelta-voce .t2 { font-size: 13px; font-weight: 400; color: var(--sub); }

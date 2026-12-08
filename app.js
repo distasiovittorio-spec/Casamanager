@@ -4,7 +4,7 @@
 
 /* =================== Dati =================== */
 
-const VERSIONE = '2026.12.03';
+const VERSIONE = '2026.12.08';
 const CHIAVE = 'casamanager.dati.v1';
 const TABELLE = ['immobili', 'affittuari', 'affitti', 'condomini', 'affittiVersati', 'condominiVersati', 'depositi', 'spese', 'rate', 'tasse', 'bollette', 'causali', 'riunioni', 'letture', 'entrateAltre', 'causaliEntrate', 'ritardiEsclusi', 'ritardiIgnorati'];
 const CAUSALI_BASE = ['Prima rata IMU', 'Seconda rata IMU', 'Saldo IMU', 'TARI', 'Imposta di registro', 'Cedolare secca'];
@@ -902,15 +902,15 @@ function moduloCausaleEntrata(esistente) {
   });
 }
 
-function moduloLettura(esistente) {
+function moduloLettura(esistente, tipoIniziale) {
   apriModulo({
     titolo: esistente ? 'Modifica promemoria' : 'Nuovo promemoria',
     valori: {
-      contatore: esistente ? esistente.contatore : 'Gas', immobileId: esistente ? esistente.immobileId : immobilePredefinito(),
+      contatore: esistente ? esistente.contatore : (tipoIniziale || 'Gas'), immobileId: esistente ? esistente.immobileId : immobilePredefinito(),
       prossima: esistente ? esistente.prossima : oggi(), ogniMesi: esistente ? esistente.ogniMesi : 1, id: esistente && esistente.id
     },
     campi: [
-      { n: 'contatore', l: 'Promemoria', t: 'segmenti', opts: ['Gas', 'Acqua', 'Affitto'], etichette: { Gas: 'Lettura gas', Acqua: 'Lettura acqua', Affitto: 'Pagare affitto' } },
+      { n: 'contatore', l: 'Promemoria', t: 'scelta', opts: () => [{ v: 'Gas', l: 'Lettura gas' }, { v: 'Acqua', l: 'Lettura acqua' }, { v: 'Affitto', l: 'Pagare affitto' }] },
       { n: 'immobileId', l: 'Immobile', t: 'scelta', opts: opzImmobili },
       { n: 'prossima', l: v => (v.contatore === 'Affitto' ? 'Prossimo pagamento' : 'Prossima lettura'), t: 'data' },
       { n: 'ogniMesi', l: v => (v.ogniMesi === 1 ? 'Ripeti ogni mese' : `Ripeti ogni ${v.ogniMesi} mesi`), t: 'contatore', min: 1, max: 12 }
@@ -1330,9 +1330,21 @@ function controlloMensile() {
   if (db.immobili.length && ritardi().length) apriRitardi();
 }
 
+function menuPromemoria() {
+  const scelte = [
+    ['🔥', 'Lettura gas', 'Ti ricorda di leggere il contatore', () => moduloLettura(null, 'Gas')],
+    ['💧', 'Lettura acqua', 'Ti ricorda di leggere il contatore', () => moduloLettura(null, 'Acqua')],
+    ['🏠', 'Pagare affitto', 'Scadenza ripetuta del pagamento dell\'affitto', () => moduloLettura(null, 'Affitto')],
+    ['🏛️', 'Pagamento tasse', 'IMU, TARI… con causale, anno e importo', () => moduloTassa()]];
+  const corpo = h('div', { class: 'gruppo' }, scelte.map(([i, t, d, f]) =>
+    h('button', { class: 'scelta-voce', onclick: () => { velo.chiudi(); f(); } }, h('span', {}, i),
+      h('div', { class: 'testi' }, h('div', { class: 't1' }, t), h('div', { class: 't2' }, d)))));
+  const velo = apriFoglio('Nuovo promemoria', corpo, { sinistra: 'Chiudi' });
+}
+
 function vistaScadenze() {
   const nodo = h('div', { class: 'vista' });
-  const azioni = db.immobili.length ? [h('button', { 'aria-label': 'Nuovo promemoria', onclick: () => moduloLettura() }, '＋')] : [];
+  const azioni = db.immobili.length ? [h('button', { 'aria-label': 'Nuovo promemoria', onclick: menuPromemoria }, '＋')] : [];
   const voci = vociScadenze();
   if (!db.immobili.length) {
     nodo.append(vuotoMsg('Nessun immobile', 'Aggiungi il tuo primo immobile nella sezione Immobili.', ['Vai a Immobili', () => { stato.scheda = 'immobili'; render(); }]));
@@ -1345,7 +1357,7 @@ function vistaScadenze() {
         h('div', { class: 't2' }, 'Affitti e quote condominio dei mesi precedenti')), h('span', { class: 'grigio' }, '›')));
   }
   if (!voci.length) {
-    nodo.append(vuotoMsg('Nessuna scadenza', 'Tocca ＋ per aggiungere un promemoria (lettura gas o acqua, pagamento affitto). Le scadenze di tasse e rate compaiono qui automaticamente.'));
+    nodo.append(vuotoMsg('Nessuna scadenza', 'Tocca ＋ per aggiungere un promemoria (lettura gas o acqua, pagamento affitto o tasse). Le scadenze di tasse e rate compaiono qui automaticamente.'));
   } else {
     const t = oggi(), limite = aggiungiGiorni(t, 30);
     [['Scadute', voci.filter(v => v.data < t)], ['Prossimi 30 giorni', voci.filter(v => v.data >= t && v.data <= limite)], ['Più avanti', voci.filter(v => v.data > limite)]]
